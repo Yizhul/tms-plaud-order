@@ -147,7 +147,7 @@
   <div class="no-print">
     <div class="panel">
       <h2><span class="step">1</span>製品と数量を選ぶ</h2>
-      <p class="hint">単価は税別です。消費税は自動計算されます。</p>
+      <p class="hint">単価は税別です。消費税は自動計算されます。<br>PLAUD本体1〜9台のご注文には送料1,500円（税別）がかかります。本体10台以上、またはライセンスキーのみのご注文は送料無料です。</p>
       <div id="products"></div>
 
       <div class="section-gap"></div>
@@ -250,6 +250,8 @@ const PRODUCTS = [
   {id:"aiunltd",   name:"PLAUD AI Unlimited Plan", price:36364, taxIncl:40000, type:"license", group:"文字起こしプラン"},
 ];
 const TAX_RATE = 0.10;
+const SHIPPING_FEE = 1500;         // 送料（税別）
+const FREE_SHIPPING_DEVICES = 10;  // 本体この台数以上で送料無料
 
 const yen = n => "¥" + n.toLocaleString("ja-JP");
 
@@ -310,7 +312,11 @@ function render(){
     return {p, q, amount:p.price*q};
   }).filter(l=>l.q>0);
 
-  const sub = lines.reduce((s,l)=>s+l.amount,0);
+  /* 送料：本体1〜9台は有料、10台以上・ライセンスキーのみは無料 */
+  const deviceQty = lines.filter(l=>l.p.type==="device").reduce((s,l)=>s+l.q,0);
+  const shipping = (deviceQty > 0 && deviceQty < FREE_SHIPPING_DEVICES) ? SHIPPING_FEE : 0;
+
+  const sub = lines.reduce((s,l)=>s+l.amount,0) + shipping;
   const tax = Math.floor(sub*TAX_RATE);
   const total = sub+tax;
 
@@ -323,6 +329,12 @@ function render(){
         <td class="yen">${yen(l.p.price)}</td>
         <td class="yen">${yen(l.amount)}</td>
       </tr>`).join("")
+      + (shipping ? `<tr>
+        <td>送料</td>
+        <td class="num">1</td>
+        <td class="yen">${yen(shipping)}</td>
+        <td class="yen">${yen(shipping)}</td>
+      </tr>` : "")
     : `<tr><td colspan="4" style="text-align:center;color:#888">製品を選択すると明細が表示されます</td></tr>`;
 
   document.getElementById("d-sub").textContent = yen(sub);
@@ -343,6 +355,9 @@ function render(){
       ? `${l.p.name}： ${l.p.taxIncl.toLocaleString("ja-JP")}円（内税）／1台`
       : `${l.p.name}ライセンスキー： ${l.p.taxIncl.toLocaleString("ja-JP")}円（内税）／1式`);
 
+  if(shipping){
+    remarkLines.push(`送料： ${Math.floor(shipping*(1+TAX_RATE)).toLocaleString("ja-JP")}円（内税）※PLAUD本体${FREE_SHIPPING_DEVICES}台以上のご注文で送料無料`);
+  }
   let remarks = "◆発注書備考\n" + remarkLines.join("\n");
   if(hasLicense){
     remarks += "\n\n注意）ライセンスキーは端末にインストールした日より1年間有効です。\nご購入後3か月以内に有効化をされないご予定がある場合には、必ず事前にご相談ください。";
